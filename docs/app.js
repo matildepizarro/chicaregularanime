@@ -386,24 +386,51 @@
   async function selectServer(server) {
     if (!server?.url) return;
     stopVideo();
+
     const external = $("#external-link");
     external.href = server.url;
     external.hidden = false;
+    external.textContent = `♡ Abrir ${server.server || "servidor"} en otra pestaña`;
+    external.classList.remove("external-link-primary");
+
+    let host = "";
+    try { host = new URL(server.url).hostname.toLowerCase(); } catch (_) {}
+
+    // Zilla bloquea la inserción mediante X-Frame-Options: SAMEORIGIN.
+    // Ningún CSS o cambio en nuestro frontend puede anular esa política del proveedor.
+    if (host === "zilla-networks.com" || host.endsWith(".zilla-networks.com")) {
+      external.classList.add("external-link-primary");
+      $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${server.server || "HLS"}`;
+      showVideoPlaceholder(
+        "Este servidor no permite insertarse aquí.",
+        "Abre el reproductor directamente con el botón rosa de abajo."
+      );
+      return;
+    }
+
     $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${server.server || "Servidor externo"}`;
-    showVideoPlaceholder("Conectando con el servidor...", "Si no carga, puedes abrirlo en otra pestaña.");
+    showVideoPlaceholder("Conectando con el servidor...", "Si la reproducción integrada falla, abre el servidor en otra pestaña.");
+
     const name = `${server.server || ""} ${server.url}`.toLowerCase();
-    const supportsResolve = /voe|wish|tape|playnix|medix|zilla|vidhide|dood/.test(name);
+    // El backend tiene resolutores para varios de estos hosts. Se amplía la
+    // detección para no saltarse Byse, YourUpload, MP4Upload o UPNShare.
+    const supportsResolve = /voe|wish|tape|playnix|medix|vidhide|dood|byse|yourupload|mp4upload|uns\.bio|upnshare|pixeldrain|1fichier|filemoon|mixdrop|hqq|netu|zilla/.test(name);
     if (supportsResolve) {
       try {
         const resolved = await apiGet(`resolve?url=${encodeURIComponent(server.url)}`, { timeout: 45000 });
-        if (resolved.streamUrl) {
+        if (resolved.streamUrl && resolved.streamUrl !== server.url) {
           const playback = resolved.proxyStreamUrl || resolved.streamUrl;
           startVideo(playback, resolved.mediaType || (/\.m3u8/i.test(playback) ? "hls" : "mp4"));
           $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${resolved.server || server.server} ♡`;
           return;
         }
-      } catch (error) { console.info("No se pudo resolver el stream directo; se usará el reproductor externo.", error); }
+      } catch (error) {
+        console.info("No se pudo resolver el stream directo; se probará el reproductor del proveedor.", error);
+      }
     }
+
+    // Mantiene el embed original para los servidores que sí permiten iframe.
+    // El botón externo permanece visible como alternativa en todos los casos.
     loadIframe(server.url);
   }
 
@@ -417,19 +444,35 @@
     elements.placeholder.hidden = true;
     elements.video.hidden = false;
     elements.video.controls = true;
+    elements.video.onerror = () => {
+      $("#external-link").classList.add("external-link-primary");
+      showVideoPlaceholder("No se pudo reproducir dentro de la página.", "Prueba abrir el servidor directamente con el botón rosa.");
+    };
+
     if (type === "hls" && window.Hls && Hls.isSupported()) {
       state.hls = new Hls({ maxBufferLength: 30, enableWorker: true });
       state.hls.loadSource(url);
       state.hls.attachMedia(elements.video);
       state.hls.on(Hls.Events.MANIFEST_PARSED, () => elements.video.play().catch(() => {}));
       state.hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) showVideoPlaceholder("Este servidor no pudo reproducirse aquí.", "Prueba abrir el servidor en otra pestaña.");
+        if (data.fatal) {
+          $("#external-link").classList.add("external-link-primary");
+          showVideoPlaceholder("Este HLS no pudo reproducirse aquí.", "Abre el servidor directamente con el botón rosa.");
+        }
       });
-    } else {
-      elements.video.src = url;
-      elements.video.load();
-      elements.video.play().catch(() => {});
+      return;
     }
+
+    if (type === "hls" && !elements.video.canPlayType("application/vnd.apple.mpegurl")) {
+      elements.video.hidden = true;
+      $("#external-link").classList.add("external-link-primary");
+      showVideoPlaceholder("Tu navegador no puede reproducir este HLS directamente.", "Abre el servidor en otra pestaña para verlo.");
+      return;
+    }
+
+    elements.video.src = url;
+    elements.video.load();
+    elements.video.play().catch(() => {});
   }
 
   function loadIframe(url) {
