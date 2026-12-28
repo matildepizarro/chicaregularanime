@@ -8,6 +8,7 @@ const downloadService = require("../services/download.service");
 const { resolveEmbedUrl, verifyStreamReachable } = require("../utils/resolvers");
 const { apiCache } = require("../utils/cache");
 const { assertSafePublicUrlAsync } = require("../utils/security");
+const { buildProxyUrl } = require("../utils/stream-proxy");
 const { ApiError } = require("../utils/api-error");
 
 const router = express.Router();
@@ -300,6 +301,10 @@ router.get(
             const proxyEndpoint = mediaType === "hls" ? "hls" : "segment";
             const params = new URLSearchParams({ url: directUrl, referer: url });
             result.proxyStreamUrl = `${mediaProxyBase}/${proxyEndpoint}?${params.toString()}`;
+          } else {
+            // Sin proxy externo: el propio backend reproxea el stream con Referer y CORS
+            const baseUrl = `${req.protocol}://${req.get("host")}`;
+            result.proxyStreamUrl = buildProxyUrl(baseUrl, directUrl, url);
           }
 
           return result;

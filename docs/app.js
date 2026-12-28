@@ -396,17 +396,9 @@
     let host = "";
     try { host = new URL(server.url).hostname.toLowerCase(); } catch (_) {}
 
-    // Zilla bloquea la inserción mediante X-Frame-Options: SAMEORIGIN.
-    // Ningún CSS o cambio en nuestro frontend puede anular esa política del proveedor.
-    if (host === "zilla-networks.com" || host.endsWith(".zilla-networks.com")) {
-      external.classList.add("external-link-primary");
-      $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${server.server || "HLS"}`;
-      showVideoPlaceholder(
-        "Este servidor no permite insertarse aquí.",
-        "Abre el reproductor directamente con el botón rosa de abajo."
-      );
-      return;
-    }
+    // Zilla bloquea la inserción en iframes (X-Frame-Options), pero su HLS sí puede
+    // reproducirse directamente a través del proxy del backend. Se intenta resolver primero.
+    const isZilla = host === "zilla-networks.com" || host.endsWith(".zilla-networks.com");
 
     $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${server.server || "Servidor externo"}`;
     showVideoPlaceholder("Conectando con el servidor...", "Si la reproducción integrada falla, abre el servidor en otra pestaña.");
@@ -427,6 +419,16 @@
       } catch (error) {
         console.info("No se pudo resolver el stream directo; se probará el reproductor del proveedor.", error);
       }
+    }
+
+    if (isZilla) {
+      external.classList.add("external-link-primary");
+      $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${server.server || "HLS"}`;
+      showVideoPlaceholder(
+        "Este servidor no permite insertarse aquí.",
+        "Abre el reproductor directamente con el botón rosa de abajo."
+      );
+      return;
     }
 
     // Mantiene el embed original para los servidores que sí permiten iframe.
@@ -484,7 +486,7 @@
       iframe = document.createElement("iframe");
       iframe.id = "external-player-frame";
       iframe.title = "Reproductor externo del episodio";
-      iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      iframe.allow = "autoplay; picture-in-picture; fullscreen";
       iframe.allowFullscreen = true;
       frame.appendChild(iframe);
     }

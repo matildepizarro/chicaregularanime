@@ -327,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderErrorView() {
     resultsGrid.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 48px; color: var(--text-muted);">
-        <i class="fa-solid fa-triangle-exclamation" style="font-size: 48px; margin-bottom: 16px; color: #ff3838;"></i>
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 48px; margin-bottom: 16px; color: var(--pink-600);"></i>
         <h3>Error al consultar la API</h3>
         <p>El servidor puede estar offline o los proveedores están bloqueando la petición.</p>
       </div>
@@ -473,7 +473,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       console.error('Error al obtener servidores:', err);
       playingSubtitle.textContent = "Error de red";
-      videoLoader.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="font-size:36px; color:#ff3838;"></i> <p>Falla al contactar con la API.</p>';
+      videoLoader.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="font-size:36px; color:var(--pink-600);"></i> <p>Falla al contactar con la API.</p>';
     }
   }
 

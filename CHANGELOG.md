@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.3.1
+
+### Reproducción (corrige "ningún servidor funciona")
+- **Causa:** el navegador pedía directamente el `.mp4` o `.m3u8` del proveedor. Los proveedores exigen el header `Referer` (que el navegador no puede fijar) y no envían `Access-Control-Allow-Origin`, así que respondían `403` y el video no cargaba.
+- **Nuevo proxy de streams** `GET /api/v1/anime/stream`: el backend pide el video con el `Referer` correcto, reenvía los bytes con CORS y soporta `Range` para poder adelantar. Las playlists HLS se reescriben para que segmentos y claves también pasen por el proxy.
+- **Seguridad:** cada URL proxeada lleva una firma HMAC emitida por `/resolve` (`STREAM_PROXY_SECRET`). Sin firma válida no es un proxy abierto. Cada redirección se valida contra SSRF.
+- `/resolve` devuelve `proxyStreamUrl` siempre (o usa `MEDIA_PROXY_URL` si está configurado).
+- El servidor HLS (zilla) ahora intenta reproducirse directamente antes de mostrar el aviso de "no permite insertarse".
+- Se quitaron de `allow` del iframe las funciones no soportadas (`encrypted-media`) que generaban las advertencias de consola.
+- Nuevas pruebas: `tests/unit/stream-proxy.test.js` (8 pruebas, con un servidor de video falso que exige Referer). Total: 43 pruebas.
+
+### Despliegue
+- Backend (Render): añadir la variable `STREAM_PROXY_SECRET` (en un Blueprint nuevo `render.yaml` la genera sola).
+- Frontend (GitHub Pages): publicar `docs/` actualizado.
+
+## 1.3.0
+
+### Interfaz (public/)
+- Rediseño completo con estilo **kawaii rosa pastel**: paleta de rosas y lilas, tipografías Fredoka (títulos) y Nunito (texto), tarjetas redondeadas con borde blanco tipo pegatina, fondo decorativo y animaciones suaves.
+- Navegación lateral en tarjeta flotante que pasa a barra superior en móvil.
+- Tarjetas de anime con etiquetas, esqueletos de carga con brillo, y banner del detalle con póster inclinado.
+- Reproductor con marco redondeado, controles en pastillas y lista de servidores con estados (activo, probando, fallido).
+- Respeta `prefers-reduced-motion` y mantiene todos los IDs, clases y estados que usa `app.js`.
+- Ajuste de estilos inline de mensajes de error a la nueva paleta.
+- Todas las funciones se conservan: catálogo con scroll infinito, búsqueda, filtros por género, tendencias, detalle, episodios, reproductor con HLS, resolución multi-servidor, iframe de respaldo y botones anterior/siguiente/catálogo/externo.
+
 ## 1.2.0
 
 ### Seguridad (crítico)

@@ -7,6 +7,7 @@ const helmet = require("helmet");
 const morgan = require("morgan");
 const pkg = require("../package.json");
 const animeRoutes = require("./routes/anime.routes");
+const streamRoutes = require("./routes/stream.routes");
 const animeService = require("./services/anime.service");
 const downloadService = require("./services/download.service");
 const { apiCache } = require("./utils/cache");
@@ -96,6 +97,8 @@ app.get("/health", (_req, res) => {
   });
 });
 
+// Stream proxy público: solo acepta URLs firmadas por /resolve
+app.use("/api/v1/anime/stream", streamRoutes);
 app.use("/api/v1/anime", animeRoutes);
 app.use("/api/anime1v", animeRoutes);
 
