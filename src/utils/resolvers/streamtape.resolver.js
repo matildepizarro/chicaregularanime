@@ -1,4 +1,5 @@
 const { axiosGet, UA_FIREFOX, cheerio } = require('../resolver-helpers');
+const { tryEvaluateData } = require('../safe-eval');
 
 async function checkSTLink(url) {
   try {
@@ -61,15 +62,9 @@ async function extractStreamtape(pageUrl) {
           .replace(/\+ ?''/g, '')
           .replace(/\.substring\((\d+)\)/g, (_, p) => `.slice(${p})`);
 
-        let link;
-        try {
-          // Evaluar la concatenación/slicing del enlace de Streamtape
-          link = eval(expr);
-        } catch (err) {
-          continue;
-        }
-
-        if (!link) continue;
+        // Evaluar la concatenación/slicing del enlace de Streamtape sin ejecutar código
+        const link = tryEvaluateData(expr);
+        if (typeof link !== 'string' || !link) continue;
 
         let fullLink = link;
         if (fullLink.startsWith('//')) {

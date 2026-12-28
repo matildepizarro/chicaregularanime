@@ -242,11 +242,18 @@ async function searchAnime(query, domainCandidate, options = {}) {
   throw new ApiError(502, "No se pudo completar la busqueda en proveedores");
 }
 
-async function getAnimeInfo(urlCandidate, options = {}) {
-  const provider = findProviderForUrl(urlCandidate) || PROVIDERS[0];
+// Solo se aceptan URLs de proveedores conocidos. Sin este control, una URL arbitraria
+// caía en el proveedor por defecto y el servidor la pedía (SSRF).
+function requireProviderForUrl(urlCandidate) {
+  const provider = findProviderForUrl(urlCandidate);
   if (!provider) {
-    throw new ApiError(400, "Proveedor no soportado");
+    throw new ApiError(400, "La URL no pertenece a un proveedor soportado");
   }
+  return provider;
+}
+
+async function getAnimeInfo(urlCandidate, options = {}) {
+  const provider = requireProviderForUrl(urlCandidate);
 
   const nocache = Boolean(options.nocache);
   const isMock = provider.id === "mock";
@@ -276,10 +283,7 @@ async function getAnimeInfo(urlCandidate, options = {}) {
 }
 
 async function getEpisodeLinks(urlCandidate, includeMega, excludeServers, options = {}) {
-  const provider = findProviderForUrl(urlCandidate) || PROVIDERS[0];
-  if (!provider) {
-    throw new ApiError(400, "Proveedor no soportado");
-  }
+  const provider = requireProviderForUrl(urlCandidate);
 
   const nocache = Boolean(options.nocache);
   const isMock = provider.id === "mock";

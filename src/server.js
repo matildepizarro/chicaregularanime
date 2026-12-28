@@ -26,8 +26,10 @@ app.use(
 );
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
+// Los logs nunca deben contener la API key que viaja en ?apiKey=
+morgan.token("safe-url", (req) => (req.originalUrl || req.url || "").replace(/([?&]apiKey=)[^&]*/gi, "$1[REDACTED]"));
 if (process.env.NODE_ENV !== "test") {
-  app.use(morgan("dev"));
+  app.use(morgan(":method :safe-url :status :response-time ms - :res[content-length]"));
 }
 
 const downloadsDir = downloadService.getDownloadsDir();

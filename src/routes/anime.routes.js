@@ -1,3 +1,4 @@
+const { Transform, pipeline } = require("node:stream");
 const express = require("express");
 const axios = require("axios");
 const { requireApiKey } = require("../middlewares/auth");
@@ -11,6 +12,8 @@ const { ApiError } = require("../utils/api-error");
 
 const router = express.Router();
 const MAX_IMAGE_PROXY_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_IMAGE_REDIRECTS = 3;
+const MAX_RESOLVE_URLS = 10;
 
 function asyncHandler(handler) {
   return async (req, res, next) => {
@@ -22,6 +25,71 @@ function asyncHandler(handler) {
   };
 }
 
+const IMAGE_PROXY_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+
+/**
+ * Descarga una imagen siguiendo redirecciones MANUALMENTE: cada salto se valida
+ * con assertSafePublicUrlAsync. Así un redirect a una IP privada/metadata no
+ * puede saltarse el filtro SSRF inicial.
+ */
+async function fetchImageWithSafeRedirects(startUrl) {
+  let currentUrl = startUrl;
+
+  for (let hop = 0; hop <= MAX_IMAGE_REDIRECTS; hop += 1) {
+    const parsedUrl = await assertSafePublicUrlAsync(currentUrl);
+
+    let response;
+    try {
+      response = await axios.get(parsedUrl.href, {
+        responseType: "stream",
+        maxRedirects: 0,
+        headers: {
+          "User-Agent": IMAGE_PROXY_USER_AGENT,
+          Referer: parsedUrl.origin,
+        },
+        timeout: 10000,
+        validateStatus: (status) => status >= 200 && status < 400,
+      });
+    } catch (err) {
+      throw new ApiError(502, "Error al descargar la imagen de portada", err.message);
+    }
+
+    if (response.status >= 300) {
+      const location = response.headers.location;
+      response.data.destroy();
+      if (!location) {
+        throw new ApiError(502, "Redireccion sin destino al descargar la imagen de portada");
+      }
+      try {
+        currentUrl = new URL(location, parsedUrl).href;
+      } catch (_err) {
+        throw new ApiError(502, "Redireccion invalida al descargar la imagen de portada");
+      }
+      continue;
+    }
+
+    return response;
+  }
+
+  throw new ApiError(502, "Demasiadas redirecciones al descargar la imagen de portada");
+}
+
+/** Corta el stream si el cuerpo supera el tamaño máximo permitido. */
+function createByteLimit(maxBytes) {
+  let total = 0;
+  return new Transform({
+    transform(chunk, _encoding, callback) {
+      total += chunk.length;
+      if (total > maxBytes) {
+        callback(new ApiError(413, "La imagen supera el tamaño máximo permitido"));
+        return;
+      }
+      callback(null, chunk);
+    },
+  });
+}
+
 router.get(
   "/image-proxy",
   asyncHandler(async (req, res) => {
@@ -30,37 +98,27 @@ router.get(
       throw new ApiError(400, "Se requiere el parametro url");
     }
 
-    const parsedUrl = await assertSafePublicUrlAsync(url);
+    const response = await fetchImageWithSafeRedirects(url);
 
-    let response;
-    try {
-      response = await axios.get(parsedUrl.href, {
-        responseType: "stream",
-        maxContentLength: MAX_IMAGE_PROXY_BYTES,
-        maxBodyLength: MAX_IMAGE_PROXY_BYTES,
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-          Referer: parsedUrl.origin,
-        },
-        timeout: 10000,
-      });
-    } catch (err) {
-      if (err instanceof ApiError) throw err;
-      throw new ApiError(502, "Error al descargar la imagen de portada", err.message);
+    const declaredLength = Number(response.headers["content-length"] || 0);
+    if (declaredLength > MAX_IMAGE_PROXY_BYTES) {
+      response.data.destroy();
+      throw new ApiError(413, "La imagen supera el tamaño máximo permitido");
     }
 
     const contentType = String(response.headers["content-type"] || "").toLowerCase();
     if (!contentType.startsWith("image/")) {
-      if (response.data && typeof response.data.destroy === "function") {
-        response.data.destroy();
-      }
+      response.data.destroy();
       throw new ApiError(415, "El recurso remoto no es una imagen valida");
     }
 
     res.setHeader("Content-Type", contentType);
     res.setHeader("Cache-Control", "public, max-age=86400");
-    response.data.pipe(res);
+    pipeline(response.data, createByteLimit(MAX_IMAGE_PROXY_BYTES), res, (err) => {
+      if (err) {
+        console.warn(`[IMAGE PROXY] Transferencia interrumpida: ${err.message}`);
+      }
+    });
   })
 );
 
@@ -196,11 +254,17 @@ router.get(
     if (urls.length === 0) {
       throw new ApiError(400, "Se requiere el parametro url o urls");
     }
+    if (urls.length > MAX_RESOLVE_URLS) {
+      throw new ApiError(400, `Maximo ${MAX_RESOLVE_URLS} URLs por solicitud`);
+    }
 
     const resolvePromises = urls.map(async (url) => {
       try {
+        // Validar SSRF antes de que el resolver (HTTP o navegador) toque la URL
+        await assertSafePublicUrlAsync(url);
         const directUrl = await resolveEmbedUrl(url);
         if (directUrl && directUrl !== url) {
+          await assertSafePublicUrlAsync(directUrl);
           const reachable = await verifyStreamReachable(directUrl, url);
           if (!reachable) {
             console.warn(`[RESOLVE CASCADE] Stream no alcanzable/403 desde ${url}`);

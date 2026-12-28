@@ -1,6 +1,6 @@
 const axios = require("axios");
 const cheerio = require("cheerio");
-const vm = require("node:vm");
+const { tryEvaluateData } = require("../utils/safe-eval");
 const { URL } = require("node:url");
 const { ApiError } = require("../utils/api-error");
 
@@ -138,15 +138,8 @@ function extractBalancedSection(text, startIndex, openChar, closeChar) {
 }
 
 function safeEvaluate(expression) {
-  try {
-    const context = Object.create(null);
-    return vm.runInNewContext(expression, context, {
-      timeout: 1000,
-      displayErrors: false,
-    });
-  } catch (_error) {
-    return null;
-  }
+  // Solo datos: nunca ejecuta código del HTML remoto
+  return tryEvaluateData(expression);
 }
 
 function extractSvelteData(html) {

@@ -77,6 +77,18 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     })() ||
     "dev-anime1v-key";
+
+  // Helpers de seguridad: todo dato proveniente de los proveedores se escapa antes de ir al DOM
+  const escapeHtml = (value) =>
+    String(value ?? '').replace(/[&<>"']/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+  // La portada pasa por el proxy público de imágenes (no necesita API key)
+  const imageProxyUrl = (src) => `/api/v1/anime/image-proxy?url=${encodeURIComponent(src)}`;
+  // Valor seguro para url("...") en CSS
+  const cssUrl = (src) =>
+    `url("${imageProxyUrl(src).replace(/[()'"\\]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())}")`;
+  const isHttpUrl = (value) => typeof value === 'string' && /^https?:\/\//i.test(value);
   
   const getHeaders = () => ({
     'Content-Type': 'application/json',
@@ -273,23 +285,23 @@ document.addEventListener('DOMContentLoaded', () => {
       card.setAttribute('data-url', anime.url);
       
       const imageUrl = anime.image 
-        ? `/api/v1/anime/image-proxy?url=${encodeURIComponent(anime.image)}&apiKey=${API_KEY}` 
+        ? imageProxyUrl(anime.image) 
         : '';
 
       const imgTag = imageUrl
-        ? `<img src="${imageUrl}" class="card-image" alt="${anime.title}" loading="lazy">`
-        : `<div class="card-image" style="background:var(--bg-tertiary);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;text-align:center;padding:12px;">${anime.title}</div>`;
+        ? `<img src="${imageUrl}" class="card-image" alt="${escapeHtml(anime.title)}" loading="lazy">`
+        : `<div class="card-image" style="background:var(--bg-tertiary);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:13px;text-align:center;padding:12px;">${escapeHtml(anime.title)}</div>`;
 
       card.innerHTML = `
         <div class="card-image-wrapper">
           ${imgTag}
-          <span class="card-badge">${anime.provider || providerLabel}</span>
+          <span class="card-badge">${escapeHtml(anime.provider || providerLabel)}</span>
         </div>
         <div class="card-content">
-          <h4 class="card-title">${anime.title}</h4>
+          <h4 class="card-title">${escapeHtml(anime.title)}</h4>
           <div class="card-meta">
-            <span>${anime.type || 'Serie'}</span>
-            <span>${anime.year || ''}</span>
+            <span>${escapeHtml(anime.type || 'Serie')}</span>
+            <span>${escapeHtml(anime.year || '')}</span>
           </div>
         </div>
       `;
@@ -360,9 +372,9 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Póster
     const posterUrl = data.image 
-      ? `/api/v1/anime/image-proxy?url=${encodeURIComponent(data.image)}&apiKey=${API_KEY}` 
+      ? imageProxyUrl(data.image) 
       : '';
-    animePoster.style.backgroundImage = posterUrl ? `url('${posterUrl}')` : 'none';
+    animePoster.style.backgroundImage = posterUrl ? cssUrl(data.image) : 'none';
     
     // Géneros
     animeGenres.innerHTML = '';
@@ -383,7 +395,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sortedEps.forEach(ep => {
         const btn = document.createElement('button');
         btn.className = 'episode-btn';
-        btn.innerHTML = `<i class="fa-solid fa-play" style="font-size:12px; margin-right:4px;"></i> Ep ${ep.number}`;
+        btn.innerHTML = `<i class="fa-solid fa-play" style="font-size:12px; margin-right:4px;"></i> Ep ${escapeHtml(ep.number)}`;
         
         btn.addEventListener('click', () => {
           playEpisode(ep.url, ep.number);
@@ -577,9 +589,9 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.setAttribute('data-idx', idx);
       
       if (isSupported) {
-        btn.innerHTML = `<i class="fa-solid fa-bolt"></i> ${s.server} (Sin Anuncios)`;
+        btn.innerHTML = `<i class="fa-solid fa-bolt"></i> ${escapeHtml(s.server)} (Sin Anuncios)`;
       } else {
-        btn.innerHTML = `<i class="fa-solid fa-external-link"></i> ${s.server} (Iframe)`;
+        btn.innerHTML = `<i class="fa-solid fa-external-link"></i> ${escapeHtml(s.server)} (Iframe)`;
       }
       
       btn.addEventListener('click', () => {
@@ -603,7 +615,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function resolveSingleServer(embedUrl, serverName) {
     videoLoader.innerHTML = `
       <div class="spinner"></div>
-      <p>Resolviendo enlace nativo de <strong>${serverName}</strong>...</p>
+      <p>Resolviendo enlace nativo de <strong>${escapeHtml(serverName)}</strong>...</p>
     `;
     videoLoader.style.opacity = '1';
     videoLoader.style.pointerEvents = 'all';
@@ -742,6 +754,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function loadIframePlayer(embedUrl) {
+    if (!isHttpUrl(embedUrl)) {
+      console.warn('[PLAYER] URL de iframe rechazada (no http/https):', embedUrl);
+      return;
+    }
     stopVideoPlayer();
     mainPlayer.style.display = 'none';
 

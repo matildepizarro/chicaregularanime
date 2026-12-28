@@ -21,6 +21,7 @@ This file gives concise architectural and operational context for AI assistants 
 - `src/services/download.service.js` — Download & batch manager with bounded TTL history cleanup (`downloadStore` / `batchStore`).
 - `src/utils/cache.js` — `TtlCache` (TTL + LRU `Map` cache).
 - `src/utils/security.js` — SSRF URL/IP/DNS guard used by `/image-proxy`.
+- `src/utils/safe-eval.js` — Safe evaluator for data literals and string concatenations extracted from remote HTML (replaces `vm`/`eval`).
 - `src/utils/browser.js` — Singleton Puppeteer browser with cold-start mutex and `withPage()` semaphore helper.
 - `src/utils/resolvers.js` — Stream resolver orchestrator (reuses `withPage()` from `browser.js`).
 - `public/` — Static SPA frontend (reads `?apiKey=` or `localStorage.getItem('anime1v_api_key')`, uses `proxyStreamUrl` when available).
@@ -39,5 +40,7 @@ npm test
 - Always wrap errors with `ApiError` from `src/utils/api-error.js`.
 - Always use `withPage()` from `src/utils/browser.js` for any Puppeteer work (never call `puppeteer.launch()` directly inside services).
 - Always validate remote user-supplied URLs with `assertSafePublicUrlAsync` from `src/utils/security.js`.
+- Never use `eval`, `new Function`, or `vm` on content coming from remote sites (HTML, scripts). Parse data literals with `tryEvaluateData` from `src/utils/safe-eval.js`; `vm` is not a security sandbox in Node.js.
+- Only accept provider URLs that match the allowlist in `src/services/anime.service.js`; never fall back to a default provider for unknown hosts.
 - Keep all existing endpoints and JSON contracts backward compatible.
 - Write unit/integration tests under `tests/unit/*.test.js` using Node's built-in `node:test` and `node:assert/strict` (no new test dependencies needed).

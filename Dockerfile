@@ -33,7 +33,7 @@ WORKDIR /app
 
 # Install production dependencies first for Docker layer caching
 COPY package*.json ./
-RUN npm ci --omit=dev 2>/dev/null || npm install --omit=dev
+RUN npm ci --omit=dev
 
 # Copy application source
 COPY src ./src
