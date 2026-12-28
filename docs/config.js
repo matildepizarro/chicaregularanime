@@ -5,7 +5,7 @@
  * No pegues una API Key en este archivo: todo lo que está en GitHub Pages es público.
  */
 window.CHICA_CONFIG = {
-  API_BASE_URL: "https://TU-SERVICIO.onrender.com",
+  API_BASE_URL: "https://chica-regular-anime-api.onrender.com",
   AUTO_REFRESH_MINUTES: 10,
   CATALOG_PROVIDER: "animeav1"
 };
