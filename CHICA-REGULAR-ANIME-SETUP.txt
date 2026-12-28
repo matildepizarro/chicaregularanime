@@ -1,0 +1,8 @@
+RESUMEN RÁPIDO
+1) Publica este repositorio en GitHub.
+2) Despliega como Blueprint en Render usando render.yaml.
+3) Copia la URL de Render en docs/config.js (API_BASE_URL).
+4) En GitHub Settings > Pages, selecciona main /docs.
+5) Abre la URL pública de GitHub Pages.
+
+La web consulta automáticamente el catálogo cada 10 minutos. El frontend no contiene API Keys.
