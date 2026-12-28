@@ -1,6 +1,6 @@
 {
   "name": "anime1v-api",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Backend reconstruido para Anime1v API",
   "main": "src/server.js",
   "type": "commonjs",

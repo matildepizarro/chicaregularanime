@@ -442,6 +442,60 @@ async function verifyStreamReachable(streamUrl, referer) {
   }
 }
 
+// Patrones para encontrar la fuente de video directamente en el HTML del embed.
+// Cubren JW Player (file:"...m3u8"), bloques sources:[...] y URLs sueltas.
+const STATIC_EMBED_PATTERNS = [
+  /\bfile\s*:\s*["']([^"']+\.(?:m3u8|mp4)[^"']*)["']/i,
+  /sources?\s*:\s*\[\s*\{[^}]*(?:file|src)\s*:\s*['"]([^'"]+)['"]/i,
+  /["']?(?:file|src|source)["']?\s*:\s*["']([^"']+\.(?:m3u8|mp4)[^"']*)["']/i,
+  /(https?:\/\/[^\s"'<>\\]+\.(?:m3u8|mp4)(?:\?[^\s"'<>\\]*)?)/i,
+];
+
+/**
+ * Resolución rápida sin navegador: descarga el HTML del embed (con Referer) y
+ * busca la fuente de video. Tarda segundos; Puppeteer tarda decenas de segundos.
+ */
+const STATIC_EMBED_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0";
+
+async function resolveWithStaticHtml(url, referer) {
+  let html;
+  try {
+    const response = await axios.get(url, {
+      timeout: 8000,
+      maxRedirects: 3,
+      responseType: "text",
+      headers: {
+        "User-Agent": STATIC_EMBED_USER_AGENT,
+        Accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+        Referer: referer,
+      },
+      validateStatus: (status) => status >= 200 && status < 300,
+    });
+    html = String(response.data || "");
+  } catch (error) {
+    debugLog("StaticHTML", "No se pudo descargar el embed", error.message);
+    return null;
+  }
+
+  for (const pattern of STATIC_EMBED_PATTERNS) {
+    const match = html.match(pattern);
+    if (!match || !match[1]) continue;
+    const candidate = match[1].replace(/\\\//g, "/");
+    let absolute;
+    try {
+      absolute = new URL(candidate, url).href;
+    } catch (_error) {
+      continue;
+    }
+    if (isLikelyVideoUrl(absolute)) {
+      debugLog("StaticHTML", "Fuente encontrada en el HTML", absolute);
+      return absolute;
+    }
+  }
+  return null;
+}
+
 async function resolveEmbedUrl(url, parentUrl = null) {
   if (!url) {
     return null;
@@ -531,6 +585,10 @@ async function resolveEmbedUrl(url, parentUrl = null) {
     throw new Error("No se pudo resolver enlace directo en MP4Upload");
   }
 
+  // 2.4. Búsqueda estática en el HTML (rápida, sin navegador)
+  const staticResolved = await resolveWithStaticHtml(url, referer);
+  if (staticResolved) return staticResolved;
+
   // 2.5. yt-dlp High-Speed Resolver (lazily checks availability once)
   const ytdlpResolved = await ytdlpResolver.extractWithYtdlp(url, referer);
   if (ytdlpResolved) return ytdlpResolved;
@@ -564,5 +622,6 @@ module.exports = {
   resolveYourUploadUrl,
   resolveEmbedWithPuppeteer,
   resolveEmbedUrl,
+  resolveWithStaticHtml,
   verifyStreamReachable,
 };

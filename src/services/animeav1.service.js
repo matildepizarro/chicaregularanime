@@ -476,6 +476,9 @@ function buildExcludedTokens(includeMega, excludeServersRaw) {
     excluded.add("mega");
   }
 
+  // El servidor HLS (zilla) fue retirado: nunca se devuelve en la lista de servidores
+  excluded.add("hls");
+
   return excluded;
 }
 
@@ -1003,4 +1006,6 @@ module.exports = {
   getAnimeInfo,
   getEpisodeLinks,
   getCatalog,
+  buildExcludedTokens,
+  filterLinksByServers,
 };

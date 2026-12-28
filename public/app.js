@@ -766,6 +766,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const iframe = document.createElement('iframe');
     iframe.id = 'iframe-player';
+    // Sandbox: sin permiso de popups ni de navegación superior, los anuncios no pueden abrir pestañas.
+    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
     iframe.src = embedUrl;
     
     playerExternalBtn.style.display = 'flex';

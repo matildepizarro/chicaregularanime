@@ -1,3 +1,30 @@
+## 1.5.0
+
+### Bloqueo de publicidad y popups
+- **Reproductor de proveedores (`docs/app.js` y `public/app.js`):** el iframe usa `sandbox` sin `allow-popups` ni `allow-top-navigation`. Los anuncios que abren pestañas o redirigen la página al hacer clic en el video quedan bloqueados. El video sigue funcionando (`allow-scripts`, `allow-same-origin`, `allow-forms`, `allow-presentation`).
+- **Política de contenido (CSP) en `docs/index.html`:** restringe scripts, estilos, fuentes y workers a los orígenes necesarios. Impide que se inyecten scripts externos en la página principal.
+- Prueba: `pestañas antes/después` con y sin sandbox. Con sandbox, el clic no abre ventanas; sin sandbox, sí. Verificado en Chromium.
+
+### Limitaciones
+- Los anuncios dibujados dentro del propio reproductor del proveedor (banners, pre-roll) están en su contenido de otro dominio y no se pueden eliminar desde esta página. Para ocultarlos se necesita un bloqueador en el navegador (uBlock Origin).
+- Algún proveedor podría dejar de funcionar si necesita navegar la página completa; en ese caso el botón "Abrir en otra pestaña" sigue disponible.
+
+## 1.4.2
+
+### Servidor HLS retirado
+- `buildExcludedTokens` excluye siempre el servidor `hls` (zilla), igual que Mega sin `includeMega`. Ningún cliente vuelve a recibirlo en `/episode`.
+- `docs/app.js`: eliminada la rama especial de zilla (aviso "no permite insertarse" y resolución dedicada).
+- Se mantiene la reproducción HLS (`.m3u8`) para los demás servidores, que se entrega por el proxy firmado.
+- Pruebas: `tests/unit/no-hls-servers.test.js` (2 pruebas). Total: 49.
+
+## 1.4.1
+
+### Reproductor atascado en "Conectando con el servidor…"
+- **Causa:** el reproductor esperaba hasta 45 s a `/resolve` antes de mostrar nada. UPNShare no tiene resolutor propio: el backend caía a Puppeteer (abre Chromium, espera `networkidle2` y hace clics), que en Render suele tardar más de 45 s. Mientras tanto la pantalla seguía en "Conectando".
+- **Backend:** nuevo resolutor estático `resolveWithStaticHtml`. Descarga el HTML del embed con Referer (timeout 8 s) y busca la fuente en patrones de JW Player (`file:"…m3u8"`, `sources:[…]`, URLs sueltas, JSON con `\/`). Se ejecuta antes de yt-dlp y Puppeteer, que quedan como respaldo.
+- **Frontend (`docs/app.js`):** si la resolución no responde en 12 s se muestra el reproductor del proveedor de inmediato; la resolución sigue en segundo plano y, si entrega el stream directo, cambia el reproductor. Un contador (`serverToken`) evita que una respuesta antigua reemplace al servidor elegido después.
+- Pruebas: `tests/unit/static-embed.test.js` (4 pruebas). Total: 47.
+
 ## 1.4.0
 
 ### Sitio público (docs/, GitHub Pages)

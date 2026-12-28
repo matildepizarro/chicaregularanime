@@ -16,7 +16,7 @@
     hls: null, favorites: loadFavorites(), activeView: "home", lastSync: null,
     autoTimer: null, searchToken: 0,
     filters: { letter: "", type: "", year: "", status: "", sort: "default" },
-    heroPicks: [], heroIndex: 0, heroTimer: null, heroInfo: {}, heroLoading: null
+    heroPicks: [], heroIndex: 0, heroTimer: null, heroInfo: {}, heroLoading: null, serverToken: 0
   };
 
   const elements = {
@@ -540,43 +540,64 @@
     let host = "";
     try { host = new URL(server.url).hostname.toLowerCase(); } catch (_) {}
 
-    // Zilla bloquea la inserción en iframes (X-Frame-Options), pero su HLS sí puede
-    // reproducirse directamente a través del proxy del backend. Se intenta resolver primero.
-    const isZilla = host === "zilla-networks.com" || host.endsWith(".zilla-networks.com");
-
-    $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${server.server || "Servidor externo"}`;
-    showVideoPlaceholder("Conectando con el servidor...", "Si la reproducción integrada falla, abre el servidor en otra pestaña.");
 
     const name = `${server.server || ""} ${server.url}`.toLowerCase();
-    // El backend tiene resolutores para varios de estos hosts. Se amplía la
-    // detección para no saltarse Byse, YourUpload, MP4Upload o UPNShare.
-    const supportsResolve = /voe|wish|tape|playnix|medix|vidhide|dood|byse|yourupload|mp4upload|uns\.bio|upnshare|pixeldrain|1fichier|filemoon|mixdrop|hqq|netu|zilla/.test(name);
-    if (supportsResolve) {
-      try {
-        const resolved = await apiGet(`resolve?url=${encodeURIComponent(server.url)}`, { timeout: 45000 });
-        if (resolved.streamUrl && resolved.streamUrl !== server.url) {
-          const playback = resolved.proxyStreamUrl || resolved.streamUrl;
-          startVideo(playback, resolved.mediaType || (/\.m3u8/i.test(playback) ? "hls" : "mp4"));
-          $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${resolved.server || server.server} ♡`;
-          return;
-        }
-      } catch (error) {
-        console.info("No se pudo resolver el stream directo; se probará el reproductor del proveedor.", error);
-      }
-    }
+    // El backend tiene resolutores para varios de estos hosts (incluido UPNShare).
+    const supportsResolve = /voe|wish|tape|playnix|medix|vidhide|dood|byse|yourupload|mp4upload|uns\.bio|upnshare|pixeldrain|1fichier|filemoon|mixdrop|hqq|netu/.test(name);
+    const token = state.serverToken;
 
-    if (isZilla) {
-      external.classList.add("external-link-primary");
-      $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${server.server || "HLS"}`;
-      showVideoPlaceholder(
-        "Este servidor no permite insertarse aquí.",
-        "Abre el reproductor directamente con el botón rosa de abajo."
-      );
+    if (!supportsResolve) {
+      showProviderEmbed(server, external);
       return;
     }
 
-    // Mantiene el embed original para los servidores que sí permiten iframe.
-    // El botón externo permanece visible como alternativa en todos los casos.
+    // Esperamos la resolución como máximo 12 s. Si tarda más, mostramos el reproductor
+    // del proveedor sin dejar al usuario esperando, y seguimos resolviendo en segundo plano.
+    const resolving = apiGet(`resolve?url=${encodeURIComponent(server.url)}`, { timeout: 60000 })
+      .then((data) => ({ data }), (error) => ({ error }));
+    const shortWait = new Promise((resolve) => setTimeout(() => resolve(null), 12000));
+    const first = await Promise.race([resolving, shortWait]);
+    if (token !== state.serverToken) return;
+
+    if (first?.data) {
+      if (playResolved(first.data, server)) return;
+      showProviderEmbed(server, external);
+      return;
+    }
+    if (first?.error) {
+      console.info("No se pudo resolver el stream directo; se usa el reproductor del proveedor.", first.error);
+      showProviderEmbed(server, external);
+      return;
+    }
+
+    // Tardó más de 12 s: mostramos el proveedor mientras la resolución termina
+    showProviderEmbed(server, external, true);
+    const late = await resolving;
+    if (token !== state.serverToken) return;
+    if (late.data && playResolved(late.data, server)) {
+      showToast("¡Listo! Reproducción directa lista ♡");
+    } else if (late.error) {
+      console.info("La resolución directa falló tras la espera.", late.error);
+    }
+  }
+
+  // Reproduce el stream directo si el backend lo entregó. Devuelve true si lo hizo.
+  function playResolved(data, server) {
+    if (!data?.streamUrl || data.streamUrl === server.url) return false;
+    const playback = data.proxyStreamUrl || data.streamUrl;
+    stopVideo();
+    startVideo(playback, data.mediaType || (/\.m3u8/i.test(playback) ? "hls" : "mp4"));
+    $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${data.server || server.server} ♡`;
+    return true;
+  }
+
+  // Muestra el reproductor del proveedor en un iframe. El botón externo queda disponible como alternativa.
+  function showProviderEmbed(server, external, pending = false) {
+    $("#player-subtitle").textContent = `Episodio ${state.episode.number} · ${server.server || "Servidor externo"}`;
+    if (pending) {
+      showVideoPlaceholder("Conectando con el servidor…", "Estamos preparando la reproducción. Si tarda, usa el botón rosa.");
+      return;
+    }
     loadIframe(server.url);
   }
 
@@ -632,12 +653,18 @@
       iframe.title = "Reproductor externo del episodio";
       iframe.allow = "autoplay; picture-in-picture; fullscreen";
       iframe.allowFullscreen = true;
+      // Sandbox: el reproductor puede reproducir video, pero no abrir pestañas ni redirigir la página.
+      // Así se bloquean los anuncios que aparecen al hacer clic en el video.
+      iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
+      iframe.referrerPolicy = "no-referrer-when-downgrade";
       frame.appendChild(iframe);
     }
     iframe.src = url;
   }
 
   function stopVideo() {
+    // Invalida las resoluciones pendientes: ya no deben cambiar el reproductor
+    state.serverToken += 1;
     if (state.hls) { state.hls.destroy(); state.hls = null; }
     if (elements.video) { elements.video.pause(); elements.video.removeAttribute("src"); elements.video.load(); }
     const iframe = $("#external-player-frame");
