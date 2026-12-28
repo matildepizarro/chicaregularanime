@@ -1,3 +1,16 @@
+## 1.4.0
+
+### Sitio público (docs/, GitHub Pages)
+- Rediseño con estética profesional oscura y acentos rosas kawaii, inspirada en catálogos de anime de alto nivel.
+- **Hero con carrusel** de destacados: título, tipo, año, estado, géneros y sinopsis; flechas, puntos, autoavance y botón "Sorpréndeme".
+- **Barra A–Z** para filtrar por letra inicial (incluye "#").
+- **Filtros**: tipo, género (consulta a la API), año y estado; orden por título o año; botón "Limpiar".
+- Contador de resultados que refleja los filtros activos.
+- Detalle y reproductor con la nueva presentación; se mantienen favoritos, búsqueda, cargar más, episodios y servidores.
+- Corrección: el enlace de "Sorpréndeme" se restauró (un error al rediseñar impedía inicializar la página).
+- Corrección: "Limpiar" sale del modo búsqueda y vuelve al catálogo.
+- Corrección: normalización de acentos en el filtro por letra.
+
 # Changelog
 
 ## 1.3.1

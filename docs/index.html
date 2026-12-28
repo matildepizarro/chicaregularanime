@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fff0f6">
-  <meta name="description" content="Chica Regular Anime: tu rinconcito kawaii para descubrir anime, guardar favoritos y seguir nuevos episodios.">
-  <title>Chica Regular Anime ♡</title>
+  <meta name="theme-color" content="#1a0d1f">
+  <meta name="description" content="Chica Regular Anime: catálogo kawaii de anime con episodios, servidores y tu lista personal.">
+  <title>Chica Regular Anime ♡ Catálogo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <script src="app.js" defer></script>
@@ -22,110 +22,159 @@
   <header class="site-header">
     <a class="brand" href="#inicio" aria-label="Chica Regular Anime, inicio">
       <span class="brand-mark" aria-hidden="true">♡</span>
-      <span class="brand-name">Chica Regular <b>Anime</b><small>un mundo cute para otakus ♡</small></span>
+      <span class="brand-name">Chica Regular <b>Anime</b></span>
     </a>
+
+    <form class="search-box" id="search-form" role="search">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="search-input" type="search" placeholder="Buscar anime…" autocomplete="off" aria-label="Buscar anime">
+      <button type="submit" class="search-submit" aria-label="Buscar">Buscar</button>
+    </form>
+
     <nav class="main-nav" aria-label="Navegación principal">
       <a class="nav-link active" href="#inicio" data-nav="home">Inicio</a>
       <a class="nav-link" href="#catalogo" data-nav="catalog">Catálogo</a>
       <a class="nav-link" href="#mi-lista" data-nav="list">Mi lista <span class="nav-count" id="favorite-count">0</span></a>
     </nav>
-    <form class="search-box" id="search-form" role="search">
-      <span aria-hidden="true">⌕</span>
-      <input id="search-input" type="search" placeholder="Busca tu próximo anime..." autocomplete="off" aria-label="Buscar anime">
-      <button type="submit" aria-label="Buscar">Buscar</button>
-    </form>
+
     <button class="mobile-menu" id="mobile-menu" aria-label="Abrir menú" aria-expanded="false">☰</button>
   </header>
 
   <main id="inicio">
-    <section class="hero-section shell">
-      <div class="hero-copy">
-        <div class="eyebrow"><span class="sparkle">✦</span> TU RINCÓN ANIME <span class="sparkle">✦</span></div>
-        <h1>Un poquito de anime,<br><em>muchísima magia.</em></h1>
-        <p>Descubre historias que te hagan reír, llorar y gritar de emoción. Todo con una dosis extra de rosa y kawaii.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="#catalogo">Explorar anime <span>♡</span></a>
-          <button class="button button-soft" id="hero-random">Sorpréndeme ✨</button>
-        </div>
-        <div class="hero-note"><span class="note-heart">♥</span><span id="hero-stat">Preparando tu estantería de anime...</span></div>
+    <!-- Destacado con carrusel -->
+    <section class="hero" aria-label="Destacados">
+      <div class="hero-slide" id="hero-feature">
+        <div class="feature-placeholder"><span>૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა</span><small>cargando cositas bonitas…</small></div>
       </div>
-      <div class="hero-art" aria-label="Anime destacado">
-        <div class="hero-spark hero-spark-a">✧</div>
-        <div class="hero-spark hero-spark-b">♡</div>
-        <div class="hero-feature" id="hero-feature">
-          <div class="feature-placeholder"><span>૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა</span><small>cargando cositas bonitas...</small></div>
-        </div>
-        <div class="floating-sticker sticker-top">♡ kawaii mood</div>
-        <div class="floating-sticker sticker-bottom">✿ anime time ✿</div>
+      <div class="hero-controls">
+        <button class="button button-soft hero-random" id="hero-random" type="button">✨ Sorpréndeme</button>
+        <button class="hero-arrow" id="hero-prev" aria-label="Anterior destacado">‹</button>
+        <button class="hero-arrow" id="hero-next" aria-label="Siguiente destacado">›</button>
       </div>
+      <div class="hero-dots" id="hero-dots"></div>
     </section>
 
-    <section class="quick-strip shell" aria-label="Características">
-      <div><span class="quick-icon">🌸</span><span><b>Nuevas cositas</b><small>Catálogo sincronizado</small></span></div>
-      <div><span class="quick-icon">💗</span><span><b>Tu lista personal</b><small>Guarda tus favoritos</small></span></div>
-      <div><span class="quick-icon">🎀</span><span><b>Modo maratón</b><small>Episodios y servidores</small></span></div>
-    </section>
-
+    <!-- Novedades -->
     <section class="section shell" id="novedades">
       <div class="section-heading">
-        <div><span class="section-kicker">FRESQUITO DEL HORNO ♡</span><h2>Novedades del catálogo <span class="heading-flower">✿</span></h2><p>Los títulos que aparecen primero en el catálogo de AnimeAV1.</p></div>
-        <div class="sync-area"><span class="sync-dot" id="sync-dot"></span><span id="sync-label">Conectando...</span><button class="icon-button" id="refresh-button" title="Actualizar ahora" aria-label="Actualizar catálogo">⟳</button></div>
+        <div><span class="section-kicker">FRESQUITO DEL HORNO ♡</span><h2>Novedades del catálogo</h2><p>Los títulos que aparecen primero en el catálogo.</p></div>
+        <div class="sync-area"><span class="sync-dot" id="sync-dot"></span><span id="sync-label">Conectando…</span><button class="icon-button" id="refresh-button" title="Actualizar ahora" aria-label="Actualizar catálogo">⟳</button></div>
       </div>
       <div class="featured-row" id="featured-row"></div>
     </section>
 
+    <!-- Catálogo -->
     <section class="section catalog-section" id="catalogo">
       <div class="shell">
         <div class="section-heading catalog-heading">
-          <div><span class="section-kicker">ENCUENTRA TU PRÓXIMA OBSESIÓN</span><h2>Explora el catálogo <span class="heading-flower">♡</span></h2><p>Filtra por género, busca y encuentra algo para ver hoy.</p></div>
-          <div class="catalog-count" id="catalog-count">Cargando títulos...</div>
+          <div><span class="section-kicker">ENCUENTRA TU PRÓXIMA OBSESIÓN</span><h2>Catálogo de anime</h2></div>
         </div>
-        <div class="genre-bar" id="genre-filters" aria-label="Filtrar por género">
-          <button class="genre-chip active" data-genre="">Todos</button>
-          <button class="genre-chip" data-genre="accion">Acción</button>
-          <button class="genre-chip" data-genre="aventura">Aventura</button>
-          <button class="genre-chip" data-genre="comedia">Comedia</button>
-          <button class="genre-chip" data-genre="drama">Drama</button>
-          <button class="genre-chip" data-genre="fantasia">Fantasía</button>
-          <button class="genre-chip" data-genre="romance">Romance</button>
-          <button class="genre-chip" data-genre="sobrenatural">Sobrenatural</button>
-          <button class="genre-chip" data-genre="shounen">Shounen</button>
-          <button class="genre-chip" data-genre="seinen">Seinen</button>
-          <button class="genre-chip" data-genre="misterio">Misterio</button>
+
+        <div class="filter-panel">
+          <div class="letter-bar" id="letter-bar" role="group" aria-label="Filtrar por letra inicial"></div>
+
+          <div class="filter-row">
+            <label class="filter-field"><span>Tipo</span><select id="type-filter"><option value="">Seleccionar</option></select></label>
+            <label class="filter-field"><span>Género</span>
+              <select id="genre-select">
+                <option value="">Seleccionar</option>
+                <option value="accion">Acción</option>
+                <option value="aventura">Aventura</option>
+                <option value="comedia">Comedia</option>
+                <option value="drama">Drama</option>
+                <option value="fantasia">Fantasía</option>
+                <option value="romance">Romance</option>
+                <option value="sci-fi">Sci-Fi</option>
+                <option value="sobrenatural">Sobrenatural</option>
+                <option value="shounen">Shounen</option>
+                <option value="seinen">Seinen</option>
+                <option value="mecha">Mecha</option>
+                <option value="terror">Terror</option>
+                <option value="misterio">Misterio</option>
+                <option value="ecchi">Ecchi</option>
+              </select>
+            </label>
+            <label class="filter-field"><span>Año</span><select id="year-filter"><option value="">Seleccionar</option></select></label>
+            <label class="filter-field"><span>Estado</span><select id="status-filter"><option value="">Seleccionar</option></select></label>
+            <button class="button button-primary filter-submit" id="apply-filters" type="button">Filtrar</button>
+            <button class="button button-soft filter-clear" id="clear-filters" type="button">Limpiar</button>
+          </div>
         </div>
+
+        <div class="results-row">
+          <div class="catalog-count" id="catalog-count">Cargando títulos…</div>
+          <label class="sort-field"><span>Ordenar por</span>
+            <select id="sort-filter">
+              <option value="default">Predeterminado</option>
+              <option value="title-asc">Título (A-Z)</option>
+              <option value="title-desc">Título (Z-A)</option>
+              <option value="year-desc">Año (más nuevo)</option>
+              <option value="year-asc">Año (más antiguo)</option>
+            </select>
+          </label>
+        </div>
+
         <div class="cards-grid" id="results-grid" aria-live="polite">
-          <div class="empty-state loading-state"><span class="loading-heart">♡</span><b>Preparando el catálogo...</b><small>Un momentito, estamos buscando anime bonito.</small></div>
+          <div class="empty-state loading-state"><span class="loading-heart">♡</span><b>Preparando el catálogo…</b><small>Un momentito, estamos buscando anime bonito.</small></div>
         </div>
-        <div class="load-more-wrap"><button class="button button-soft" id="load-more" hidden>Cargar más anime ⤵</button><span id="end-of-catalog" hidden>¡Has llegado al final de esta página! ♡</span></div>
+        <div class="load-more-wrap"><button class="button button-soft" id="load-more" hidden>Cargar más anime</button><span id="end-of-catalog" hidden>Has llegado al final del catálogo ♡</span></div>
       </div>
     </section>
 
+    <!-- Mi lista -->
     <section class="section shell list-section" id="mi-lista">
-      <div class="section-heading"><div><span class="section-kicker">TUS FAVORITOS, TUS REGLAS</span><h2>Mi lista <span class="heading-flower">🎀</span></h2><p>Guarda lo que quieres ver. Esta lista queda en este dispositivo.</p></div></div>
-      <div class="cards-grid" id="favorites-grid"><div class="empty-state"><span>♡</span><b>Tu lista está esperando amorcito.</b><small>Presiona el corazoncito de una tarjeta para guardarla.</small></div></div>
-    </section>
-
-    <section class="sweet-note shell">
-      <div class="note-doodle">૮₍ ˶•⤙•˶ ₎ა</div><div><b>Un aviso pequeñito</b><p>La actualización automática consulta el catálogo de la fuente. La API conectada no publica un historial independiente de episodios recién actualizados ni comentarios en vivo.</p></div><span class="note-flower">✿</span>
+      <div class="section-heading"><div><span class="section-kicker">TUS FAVORITOS</span><h2>Mi lista</h2><p>Guarda lo que quieres ver. Esta lista queda en este dispositivo.</p></div></div>
+      <div class="cards-grid" id="favorites-grid"><div class="empty-state"><span>♡</span><b>Tu lista está esperando.</b><small>Presiona el corazoncito de una tarjeta para guardarla.</small></div></div>
     </section>
   </main>
 
+  <!-- Detalle -->
   <section class="detail-view shell" id="detail-view" hidden>
     <button class="back-button" id="detail-back">← Volver al catálogo</button>
-    <div class="detail-card">
-      <div class="detail-poster" id="detail-poster"><span>♡</span></div>
-      <div class="detail-content"><div class="detail-topline"><span class="type-pill" id="detail-type">Anime</span><span class="detail-year" id="detail-year"></span></div><h2 id="detail-title">Cargando...</h2><div class="detail-genres" id="detail-genres"></div><p class="detail-description" id="detail-description">Buscando la sinopsis...</p><div class="detail-facts" id="detail-facts"></div><button class="button button-primary" id="detail-favorite">♡ Añadir a mi lista</button></div>
+    <div class="detail-hero">
+      <div class="detail-card">
+        <div class="detail-poster" id="detail-poster"><span>♡</span></div>
+        <div class="detail-content">
+          <div class="detail-topline"><span class="type-pill" id="detail-type">Anime</span><span class="detail-year" id="detail-year"></span></div>
+          <h2 id="detail-title">Cargando…</h2>
+          <div class="detail-genres" id="detail-genres"></div>
+          <p class="detail-description" id="detail-description">Buscando la sinopsis…</p>
+          <div class="detail-facts" id="detail-facts"></div>
+          <button class="button button-primary" id="detail-favorite">♡ Añadir a mi lista</button>
+        </div>
+      </div>
     </div>
-    <div class="episode-panel"><div class="section-heading"><div><span class="section-kicker">ELIGE TU CAPÍTULO</span><h2>Lista de episodios</h2></div><span class="episode-total" id="episode-total"></span></div><div class="episodes-grid" id="episodes-grid"><div class="empty-state">Cargando episodios...</div></div></div>
+    <div class="episode-panel">
+      <div class="section-heading"><div><span class="section-kicker">ELIGE TU CAPÍTULO</span><h2>Episodios</h2></div><span class="episode-total" id="episode-total"></span></div>
+      <div class="episodes-grid" id="episodes-grid"><div class="empty-state">Cargando episodios…</div></div>
+    </div>
   </section>
 
+  <!-- Reproductor -->
   <section class="player-view shell" id="player-view" hidden>
     <button class="back-button" id="player-back">← Volver a los episodios</button>
-    <div class="player-heading"><span class="section-kicker">MODO MARATÓN ON ♡</span><h2 id="player-title">Reproduciendo anime</h2><p id="player-subtitle">Elige un servidor para comenzar.</p></div>
-    <div class="player-layout"><div class="video-card"><div class="video-frame" id="video-frame"><video id="main-player" controls playsinline></video><div class="video-placeholder" id="video-placeholder"><span>▶</span><b>Tu episodio te espera</b><small>Selecciona un servidor debajo.</small></div></div><div class="video-links"><a id="external-link" href="#" target="_blank" rel="noopener noreferrer" hidden>♥ Abrir servidor en otra pestaña</a></div></div><aside class="server-card"><h3>Servidores disponibles <span>✿</span></h3><div class="server-list" id="server-list"><p>Buscando servidores...</p></div><div class="server-tip">Los servidores disponibles cambian según el episodio. Si uno no permite reproducción integrada, usa el botón rosa para abrirlo directamente.</div></aside></div>
+    <div class="player-heading"><span class="section-kicker">MODO MARATÓN</span><h2 id="player-title">Reproduciendo anime</h2><p id="player-subtitle">Elige un servidor para comenzar.</p></div>
+    <div class="player-layout">
+      <div class="video-card">
+        <div class="video-frame" id="video-frame">
+          <video id="main-player" controls playsinline></video>
+          <div class="video-placeholder" id="video-placeholder"><span>▶</span><b>Tu episodio te espera</b><small>Selecciona un servidor debajo.</small></div>
+        </div>
+        <div class="video-links"><a id="external-link" href="#" target="_blank" rel="noopener noreferrer" hidden>♥ Abrir servidor en otra pestaña</a></div>
+      </div>
+      <aside class="server-card">
+        <h3>Servidores disponibles</h3>
+        <div class="server-list" id="server-list"><p>Buscando servidores…</p></div>
+        <div class="server-tip">Si un servidor no permite reproducción integrada, usa el botón rosa para abrirlo directamente.</div>
+      </aside>
+    </div>
   </section>
 
-  <footer class="site-footer"><div class="footer-brand">Chica Regular <b>Anime</b> ♡</div><p>Hecho con mucho amor, azúcar y anime. ✿</p><div class="footer-links"><a href="#inicio">Inicio</a><a href="#catalogo">Catálogo</a><a href="#mi-lista">Mi lista</a></div><small>La información del catálogo proviene de AnimeAV1 a través de la API configurada por la administradora del sitio.</small></footer>
+  <footer class="site-footer">
+    <div class="footer-brand">Chica Regular <b>Anime</b> ♡</div>
+    <div class="footer-links"><a href="#inicio">Inicio</a><a href="#catalogo">Catálogo</a><a href="#mi-lista">Mi lista</a></div>
+    <small>La información del catálogo proviene de AnimeAV1 a través de la API configurada por la administradora del sitio.</small>
+  </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>

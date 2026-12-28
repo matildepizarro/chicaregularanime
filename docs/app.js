@@ -14,7 +14,9 @@
     catalog: [], page: 1, genre: "", hasMore: false, loadingMore: false,
     mode: "catalog", query: "", anime: null, episode: null, servers: [],
     hls: null, favorites: loadFavorites(), activeView: "home", lastSync: null,
-    autoTimer: null, searchToken: 0
+    autoTimer: null, searchToken: 0,
+    filters: { letter: "", type: "", year: "", status: "", sort: "default" },
+    heroPicks: [], heroIndex: 0, heroTimer: null, heroInfo: {}, heroLoading: null
   };
 
   const elements = {
@@ -174,9 +176,10 @@
   }
 
   function renderCatalogCards() {
-    const source = state.mode === "search" ? state.searchResults || [] : state.catalog;
+    const source = state.mode === "search" ? state.searchResults || [] : applyClientFilters(state.catalog);
+    if (state.mode !== "search") refreshFilterOptions();
     if (!source.length) {
-      elements.grid.innerHTML = `<div class="empty-state"><span>૮₍ ˶•⤙•˶ ₎ა</span><b>No encontramos anime con esos filtros.</b><small>Prueba con otro género o cambia tu búsqueda.</small></div>`;
+      elements.grid.innerHTML = `<div class="empty-state"><span>૮₍ ˶•⤙•˶ ₎ა</span><b>No encontramos anime con esos filtros.</b><small>Prueba con otra letra, año o estado, o limpia los filtros.</small></div>`;
       return;
     }
     elements.grid.innerHTML = source.map((anime, index) => cardTemplate(anime, index)).join("");
@@ -184,21 +187,172 @@
   }
 
   function renderFeatured() {
-    const picks = state.catalog.slice(0, 4);
-    if (!picks.length) return;
-    const lead = picks[0];
-    const bg = imageURL(lead.backdrop || lead.image || "");
-    elements.hero.innerHTML = `
-      <div class="hero-image" ${bg ? `style="background-image:url('${escapeHTML(bg)}')"` : ""}></div>
-      <div class="hero-card-content"><span class="feature-label">♡ DESTACADO DEL CATÁLOGO</span><h2>${escapeHTML(lead.title)}</h2><p>${escapeHTML(lead.type || "Anime")} ${lead.year ? `· ${escapeHTML(lead.year)}` : ""}</p><button class="button button-primary feature-open">Ver anime <span>♡</span></button></div>`;
-    elements.hero.querySelector(".feature-open").addEventListener("click", () => loadAnimeDetail(lead));
+    const picks = state.catalog.slice(0, 6);
+    state.heroPicks = picks;
+    if (state.heroIndex >= picks.length) state.heroIndex = 0;
+    renderHeroDots();
+    showHero(state.heroIndex);
+    if (picks.length > 1) startHeroTimer();
 
-    elements.featured.innerHTML = picks.slice(1, 4).map((anime, index) => {
+    elements.featured.innerHTML = picks.slice(0, 4).map((anime, index) => {
       const img = imageURL(anime.image || "");
-      return `<button class="mini-feature" data-feature-index="${index + 1}"><span class="mini-feature-image">${img ? `<img src="${escapeHTML(img)}" alt="" loading="lazy">` : "♡"}</span><span class="mini-feature-copy"><b>${escapeHTML(anime.title)}</b><small>${escapeHTML(anime.type || "Anime")} ${anime.year ? `· ${escapeHTML(anime.year)}` : ""}</small></span><span class="mini-arrow">↗</span></button>`;
+      return `<button class="mini-feature" data-feature-index="${index}"><span class="mini-feature-image">${img ? `<img src="${escapeHTML(img)}" alt="" loading="lazy">` : "♡"}</span><span class="mini-feature-copy"><b>${escapeHTML(anime.title)}</b><small>${escapeHTML(anime.type || "Anime")} ${anime.year ? `· ${escapeHTML(anime.year)}` : ""}</small></span><span class="mini-arrow">↗</span></button>`;
     }).join("");
     elements.featured.querySelectorAll("[data-feature-index]").forEach((button) => button.addEventListener("click", () => loadAnimeDetail(picks[Number(button.dataset.featureIndex)])));
-    $("#hero-stat").textContent = `${state.catalog.length} títulos cargados desde AnimeAV1`;
+  }
+
+  // --- Hero (carrusel de destacados) ---
+  function renderHeroDots() {
+    const dots = $("#hero-dots");
+    const picks = state.heroPicks || [];
+    dots.innerHTML = picks.length > 1
+      ? picks.map((_, i) => `<button class="hero-dot" data-hero-dot="${i}" aria-label="Destacado ${i + 1}"></button>`).join("")
+      : "";
+    dots.querySelectorAll("[data-hero-dot]").forEach((dot) => dot.addEventListener("click", () => {
+      showHero(Number(dot.dataset.heroDot));
+      startHeroTimer();
+    }));
+  }
+
+  function showHero(index) {
+    const picks = state.heroPicks || [];
+    if (!picks.length) return;
+    state.heroIndex = (index + picks.length) % picks.length;
+    const lead = picks[state.heroIndex];
+    const bg = imageURL(lead.backdrop || lead.image || "");
+    const info = state.heroInfo[lead.url];
+    const description = info?.description || "Abre el anime para leer la sinopsis y elegir tu episodio.";
+    const genres = (info?.genres || []).slice(0, 4).map((genre) => `<span>${escapeHTML(genre.name || genre)}</span>`).join("");
+
+    elements.hero.innerHTML = `
+      <div class="hero-image" ${bg ? `style="background-image:url('${escapeHTML(bg)}')"` : ""}></div>
+      <div class="hero-shade" aria-hidden="true"></div>
+      <div class="hero-card-content">
+        <span class="feature-label">♡ DESTACADO</span>
+        <h2>${escapeHTML(lead.title)}</h2>
+        <div class="hero-meta">
+          <span>${escapeHTML(lead.type || "Anime")}</span>
+          ${lead.year ? `<span>${escapeHTML(lead.year)}</span>` : ""}
+          ${lead.status ? `<span class="status-pill">${escapeHTML(lead.status)}</span>` : ""}
+        </div>
+        ${genres ? `<div class="hero-genres">${genres}</div>` : ""}
+        <p class="hero-description">${escapeHTML(description)}</p>
+        <button class="button button-primary feature-open">▶ Ver anime</button>
+      </div>`;
+    elements.hero.querySelector(".feature-open").addEventListener("click", () => loadAnimeDetail(lead));
+    $$("[data-hero-dot]").forEach((dot, i) => dot.classList.toggle("active", i === state.heroIndex));
+    if (!info) loadHeroInfo(lead);
+  }
+
+  async function loadHeroInfo(anime) {
+    if (!anime?.url || state.heroInfo[anime.url] !== undefined || state.heroLoading === anime.url) return;
+    state.heroLoading = anime.url;
+    try {
+      const response = await apiGet(`info?url=${encodeURIComponent(anime.url)}`, { timeout: 20000 });
+      state.heroInfo[anime.url] = response.data || {};
+    } catch (_error) {
+      state.heroInfo[anime.url] = {};
+    } finally {
+      state.heroLoading = null;
+    }
+    if (state.heroPicks[state.heroIndex]?.url === anime.url) showHero(state.heroIndex);
+  }
+
+  function startHeroTimer() {
+    clearInterval(state.heroTimer);
+    state.heroTimer = setInterval(() => {
+      if (!document.hidden && state.heroPicks.length > 1 && state.activeView === "home") showHero(state.heroIndex + 1);
+    }, 7000);
+  }
+
+  // --- Filtros del catálogo ---
+  function normalizeLetter(title = "") {
+    const first = String(title).trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase();
+    return /[A-Z]/.test(first) ? first : "#";
+  }
+
+  function applyClientFilters(list) {
+    const f = state.filters;
+    const filtered = list.filter((anime) => {
+      if (f.type && (anime.type || "") !== f.type) return false;
+      if (f.year && String(anime.year || "") !== f.year) return false;
+      if (f.status && (anime.status || "") !== f.status) return false;
+      if (f.letter && normalizeLetter(anime.title) !== f.letter) return false;
+      return true;
+    });
+    const byTitle = (a, b) => String(a.title || "").localeCompare(String(b.title || ""), "es", { sensitivity: "base" });
+    const byYear = (a, b) => Number(a.year || 0) - Number(b.year || 0);
+    if (f.sort === "title-asc") return [...filtered].sort(byTitle);
+    if (f.sort === "title-desc") return [...filtered].sort((a, b) => byTitle(b, a));
+    if (f.sort === "year-desc") return [...filtered].sort((a, b) => byYear(b, a));
+    if (f.sort === "year-asc") return [...filtered].sort(byYear);
+    return filtered;
+  }
+
+  function fillSelect(select, values, placeholder) {
+    const current = select.value;
+    select.innerHTML = `<option value="">${placeholder}</option>` + values.map((value) => `<option value="${escapeHTML(value)}">${escapeHTML(value)}</option>`).join("");
+    select.value = values.includes(current) ? current : "";
+  }
+
+  function refreshFilterOptions() {
+    const unique = (key) => [...new Set(state.catalog.map((anime) => String(anime[key] || "")).filter(Boolean))];
+    fillSelect($("#type-filter"), unique("type").sort(), "Seleccionar");
+    fillSelect($("#year-filter"), unique("year").sort((a, b) => Number(b) - Number(a)), "Seleccionar");
+    fillSelect($("#status-filter"), unique("status").sort(), "Seleccionar");
+  }
+
+  function updateCatalogCount() {
+    if (state.mode === "search") return;
+    const visible = applyClientFilters(state.catalog).length;
+    const filtering = visible !== state.catalog.length;
+    elements.title.textContent = filtering
+      ? `${visible} de ${state.catalog.length} títulos cargados`
+      : `${state.catalog.length} títulos encontrados`;
+  }
+
+  function buildLetterBar() {
+    const letters = ["#", ...Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))];
+    $("#letter-bar").innerHTML = letters.map((letter) => `<button class="letter-button" data-letter="${letter}" type="button">${letter}</button>`).join("");
+    $("#letter-bar").querySelectorAll("[data-letter]").forEach((button) => button.addEventListener("click", () => {
+      const letter = button.dataset.letter;
+      state.filters.letter = state.filters.letter === letter ? "" : letter;
+      syncLetterBar();
+      renderCatalogCards();
+      updateCatalogCount();
+    }));
+  }
+
+  function syncLetterBar() {
+    $$("[data-letter]").forEach((button) => button.classList.toggle("active", button.dataset.letter === state.filters.letter));
+  }
+
+  function applyFilters() {
+    const genre = $("#genre-select").value;
+    state.filters.type = $("#type-filter").value;
+    state.filters.year = $("#year-filter").value;
+    state.filters.status = $("#status-filter").value;
+    const genreChanged = genre !== state.genre;
+    state.genre = genre;
+    state.mode = "catalog";
+    state.query = "";
+    $("#search-input").value = "";
+    showMainView("catalog");
+    if (genreChanged || !state.catalog.length) loadCatalog({ reset: true });
+    else { renderCatalogCards(); updateCatalogCount(); }
+    document.querySelector("#catalogo").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function clearFilters() {
+    state.filters = { letter: "", type: "", year: "", status: "", sort: "default" };
+    ["#type-filter", "#year-filter", "#status-filter"].forEach((id) => { $(id).value = ""; });
+    $("#sort-filter").value = "default";
+    syncLetterBar();
+    const hadGenre = state.genre !== "";
+    $("#genre-select").value = "";
+    // Si venía de una búsqueda o de un género, vuelve al catálogo completo
+    if (hadGenre || state.mode === "search") applyFilters();
+    else { renderCatalogCards(); updateCatalogCount(); }
   }
 
   function renderFavorites() {
@@ -230,7 +384,7 @@
       state.mode = "catalog";
       renderCatalogCards();
       if (reset) renderFeatured();
-      elements.title.textContent = `${state.catalog.length} títulos encontrados`;
+      updateCatalogCount();
       elements.loadMore.hidden = !state.hasMore;
       elements.end.hidden = state.hasMore || state.catalog.length === 0;
       state.lastSync = new Date();
@@ -259,7 +413,7 @@
       state.page = nextPage;
       state.hasMore = Boolean(response.data?.hasMore) && results.length > 0;
       renderCatalogCards();
-      elements.title.textContent = `${state.catalog.length} títulos encontrados`;
+      updateCatalogCount();
       elements.loadMore.hidden = !state.hasMore;
       elements.end.hidden = state.hasMore;
     } catch (error) { showToast(`No pudimos cargar más: ${error.message}`); }
@@ -274,7 +428,7 @@
     state.mode = "search";
     state.query = q;
     state.genre = "";
-    $$(".genre-chip").forEach((chip) => chip.classList.toggle("active", !chip.dataset.genre));
+    $("#genre-select").value = "";
     elements.title.textContent = `Buscando “${q}”...`;
     elements.grid.innerHTML = `<div class="empty-state loading-state"><span class="loading-heart">♡</span><b>Buscando ${escapeHTML(q)}...</b></div>`;
     elements.loadMore.hidden = true;
@@ -288,16 +442,6 @@
     } catch (error) {
       elements.grid.innerHTML = `<div class="empty-state error-state"><span>♡</span><b>La búsqueda no pudo completarse.</b><small>${escapeHTML(error.message)}</small></div>`;
     }
-  }
-
-  function showFilteredCatalog(genre = "") {
-    state.genre = genre;
-    state.mode = "catalog";
-    state.query = "";
-    $("#search-input").value = "";
-    showMainView("catalog");
-    loadCatalog({ reset: true });
-    document.querySelector("#catalogo").scrollIntoView({ behavior: "smooth" });
   }
 
   async function loadAnimeDetail(anime) {
@@ -537,12 +681,20 @@
       performSearch(query);
       document.querySelector("#catalogo").scrollIntoView({ behavior: "smooth" });
     });
-    $("#genre-filters").addEventListener("click", (event) => {
-      const chip = event.target.closest("[data-genre]");
-      if (!chip) return;
-      $$(".genre-chip").forEach((item) => item.classList.toggle("active", item === chip));
-      showFilteredCatalog(chip.dataset.genre || "");
+    $("#apply-filters").addEventListener("click", applyFilters);
+    $("#clear-filters").addEventListener("click", clearFilters);
+    ["#type-filter", "#year-filter", "#status-filter", "#sort-filter"].forEach((id) => {
+      $(id).addEventListener("change", () => {
+        state.filters.type = $("#type-filter").value;
+        state.filters.year = $("#year-filter").value;
+        state.filters.status = $("#status-filter").value;
+        state.filters.sort = $("#sort-filter").value;
+        renderCatalogCards();
+        updateCatalogCount();
+      });
     });
+    $("#hero-prev").addEventListener("click", () => { showHero(state.heroIndex - 1); startHeroTimer(); });
+    $("#hero-next").addEventListener("click", () => { showHero(state.heroIndex + 1); startHeroTimer(); });
     $("#load-more").addEventListener("click", loadMoreCatalog);
     $("#refresh-button").addEventListener("click", () => loadCatalog({ reset: true }));
     $("#hero-random").addEventListener("click", openRandomAnime);
@@ -574,6 +726,7 @@
 
   function init() {
     setupEvents();
+    buildLetterBar();
     updateFavoriteCount();
     renderFavorites();
     if (!API_BASE || API_BASE.includes("TU-SERVICIO")) {
